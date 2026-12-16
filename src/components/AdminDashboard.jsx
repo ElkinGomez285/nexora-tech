@@ -49,6 +49,7 @@ export default function AdminDashboard({ onClose, onCatalogUpdate, onDiscountUpd
   const [productForm, setProductForm] = useState(emptyProduct)
   const [section, setSection] = useState('orders')
   const [loading, setLoading] = useState(false)
+  const [sendingRecovery, setSendingRecovery] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [deliveryDates, setDeliveryDates] = useState({})
@@ -167,7 +168,7 @@ export default function AdminDashboard({ onClose, onCatalogUpdate, onDiscountUpd
       document.getElementById('admin-email')?.focus()
       return
     }
-    setLoading(true)
+    setSendingRecovery(true)
     setError('')
     setNotice('')
     try {
@@ -176,9 +177,11 @@ export default function AdminDashboard({ onClose, onCatalogUpdate, onDiscountUpd
       if (recoveryError) throw recoveryError
       setNotice('Si el correo está registrado, recibirás un enlace para crear una contraseña nueva. Revisa también el correo no deseado.')
     } catch (recoveryError) {
-      setError(recoveryError.message || 'No se pudo enviar el enlace. Inténtalo de nuevo.')
+      setError(recoveryError.status === 429 || /rate limit/i.test(recoveryError.message)
+        ? 'Se alcanzó el límite temporal de correos. Espera un poco y vuelve a intentarlo; revisa también Spam.'
+        : recoveryError.message || 'No se pudo enviar el enlace. Inténtalo de nuevo.')
     } finally {
-      setLoading(false)
+      setSendingRecovery(false)
     }
   }
 
@@ -380,6 +383,8 @@ export default function AdminDashboard({ onClose, onCatalogUpdate, onDiscountUpd
                 <label htmlFor="admin-confirm-password">Confirma la contraseña</label>
                 <input id="admin-confirm-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={10} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
                 <button className="admin-login-submit" disabled={loading}>{loading ? 'Guardando…' : 'Guardar contraseña'} <span aria-hidden="true">→</span></button>
+                {error && <p className="admin-auth-feedback is-error" role="alert">{error}</p>}
+                {notice && <p className="admin-auth-feedback is-success" role="status">{notice}</p>}
               </form>
             ) : !session && (
               <form className="admin-login" onSubmit={signIn}>
@@ -394,8 +399,10 @@ export default function AdminDashboard({ onClose, onCatalogUpdate, onDiscountUpd
                   <input id="admin-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Tu contraseña" required value={password} onChange={(event) => setPassword(event.target.value)} />
                   <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? 'Ocultar' : 'Mostrar'}</button>
                 </div>
-                <button className="admin-forgot-password" type="button" onClick={sendPasswordRecovery} disabled={loading}>¿Olvidaste tu contraseña?</button>
-                <button className="admin-login-submit" disabled={loading}>{loading ? 'Ingresando…' : 'Ingresar al panel'} <span aria-hidden="true">→</span></button>
+                <button className="admin-forgot-password" type="button" onClick={sendPasswordRecovery} disabled={sendingRecovery}>{sendingRecovery ? 'Enviando enlace…' : '¿Olvidaste tu contraseña? Enviar enlace'}</button>
+                <button className="admin-login-submit" disabled={loading || sendingRecovery}>{loading ? 'Ingresando…' : 'Ingresar al panel'} <span aria-hidden="true">→</span></button>
+                {error && <p className="admin-auth-feedback is-error" role="alert">{error}</p>}
+                {notice && <p className="admin-auth-feedback is-success" role="status">{notice}</p>}
                 <div className="admin-login-security"><span aria-hidden="true">▣</span> Acceso privado protegido por Supabase</div>
               </form>
             )}
@@ -507,8 +514,8 @@ export default function AdminDashboard({ onClose, onCatalogUpdate, onDiscountUpd
         )}
 
         {loading && session && <p className="admin-loading">Cargando panel…</p>}
-        {error && <p className="admin-error" role="alert">{error}</p>}
-        {notice && <p className="admin-notice" role="status">{notice}</p>}
+        {!authScreen && error && <p className="admin-error" role="alert">{error}</p>}
+        {!authScreen && notice && <p className="admin-notice" role="status">{notice}</p>}
       </div>
     </div>
   )
