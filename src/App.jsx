@@ -73,12 +73,11 @@ function App() {
     }
 
     supabase.from('store_visits')
-      .upsert({ visit_day: visitDay, visitor_id: visitorId }, {
-        onConflict: 'visit_day,visitor_id',
-        ignoreDuplicates: true,
-      })
+      .insert({ visit_day: visitDay, visitor_id: visitorId })
       .then(({ error }) => {
-        if (error) console.error('No se pudo registrar la visita anónima:', error)
+        if (error && error.code !== '23505') {
+          console.error('No se pudo registrar la visita anónima:', error)
+        }
       })
       .catch((error) => console.error('No se pudo registrar la visita anónima:', error))
     return undefined
