@@ -99,19 +99,15 @@ Para activar los correos:
 
 El proyecto incluye `.github/workflows/deploy-pages.yml`.
 
-1. Crea un repositorio público/privado en GitHub y sube esta carpeta a la rama `main`.
-2. En **Settings → Pages**, elige **GitHub Actions** como fuente.
-3. Agrega los secrets `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`.
-4. En **Actions**, permite ejecutar workflows si GitHub lo solicita. Cada push a `main` compila y publica el sitio.
-5. GitHub asignará una dirección como `https://TU-USUARIO.github.io/NOMBRE-DEL-REPOSITORIO/`. No tengo acceso a tu cuenta para crear el repositorio o publicarlo por ti. Un dominio personalizado requiere comprar uno y configurar DNS.
+La tienda ya está publicada en [https://elkingomez285.github.io/nexora-tech/](https://elkingomez285.github.io/nexora-tech/) y el repositorio es [ElkinGomez285/nexora-tech](https://github.com/ElkinGomez285/nexora-tech). GitHub Actions compila y publica automáticamente cada cambio en `main`; la fuente de GitHub Pages debe permanecer en **GitHub Actions**.
 
 ### Vincular `Nexora.online`
 
-GitHub Pages no registra ni regala dominios personalizados. Para usar `https://nexora.online`:
+El dominio personalizado solo funcionará cuando esté registrado y sus DNS apunten a GitHub Pages. En la última comprobación, `nexora.online` no tenía registros A/AAAA y no resolvía, así que todavía no puede abrir esta tienda.
 
-1. Registra/comprueba que controlas `nexora.online` con un proveedor de dominios.
-2. En el repositorio, ve a **Settings → Pages → Custom domain**, escribe `nexora.online` y guarda.
-3. En el panel DNS de tu proveedor, configura estos registros para el dominio raíz:
+Cuando tengas acceso al panel DNS del dominio:
+
+1. Añade estos registros DNS:
 
    | Tipo | Nombre | Valor |
    | --- | --- | --- |
@@ -119,29 +115,24 @@ GitHub Pages no registra ni regala dominios personalizados. Para usar `https://n
    | A | `@` | `185.199.109.153` |
    | A | `@` | `185.199.110.153` |
    | A | `@` | `185.199.111.153` |
-   | CNAME | `www` | `TU-USUARIO.github.io` |
+   | CNAME | `www` | `elkingomez285.github.io` |
 
-4. Espera la propagación DNS. En **Settings → Pages**, activa **Enforce HTTPS** cuando GitHub lo habilite.
-5. Si el proveedor aún no permite verificar/guardar el dominio o no lo has registrado, usa primero el enlace gratuito `https://TU-USUARIO.github.io/NOMBRE-DEL-REPOSITORIO/`. No agregues `Nexora.online` como custom domain en GitHub hasta tener acceso a sus DNS.
+2. En el repositorio, abre **Settings → Pages → Custom domain** y guarda `nexora.online`.
+3. En **Settings → Secrets and variables → Actions → Variables**, crea `GITHUB_PAGES_CUSTOM_DOMAIN` con el valor `nexora.online`.
+4. Ejecuta de nuevo el workflow de Pages. El build usará rutas desde `/`, escribirá `CNAME` y ajustará `robots.txt` y `sitemap.xml` para el dominio.
+5. Espera la propagación DNS y activa **Enforce HTTPS** en **Settings → Pages** cuando GitHub lo habilite.
 
-El proyecto no está publicado todavía porque esta carpeta no tiene un remoto de GitHub configurado. En VS Code, usa **Publish to GitHub** para crear/subir el repositorio, elige `main`, y después GitHub Actions ejecutará el workflow de Pages.
-
-La dirección `https://nexora.github.io` solo es posible si tienes acceso a la cuenta GitHub cuyo usuario es exactamente `nexora` y publicas un repositorio llamado `nexora.github.io`. Si no controlas esa cuenta, utiliza la dirección `https://TU-USUARIO.github.io/NOMBRE-DEL-REPOSITORIO/` que corresponda a tu propio usuario.
+`nexora.github.io` pertenece al usuario de GitHub `nexora`; no se puede asignar desde el repositorio `ElkinGomez285/nexora-tech`. La dirección gratuita propia de esta tienda es `https://elkingomez285.github.io/nexora-tech/`.
 
 ### Aparecer en Google
 
-Cuando GitHub Pages ya muestre el sitio públicamente:
+La propiedad ya está verificada en Search Console. El sitemap público es [https://elkingomez285.github.io/nexora-tech/sitemap.xml](https://elkingomez285.github.io/nexora-tech/sitemap.xml) y ya se solicitó la indexación de la página principal. Google confirmó que la añadió a la cola de rastreo; esto no garantiza que aparezca inmediatamente. Search Console todavía no ha podido leer el sitemap, aunque el endpoint responde correctamente, así que revisa el estado tras la próxima lectura de Google.
 
-1. Abre [Google Search Console](https://search.google.com/search-console/) e inicia sesión con tu cuenta de Google.
-2. Añade una propiedad **Prefijo de URL** con la dirección pública exacta de Pages, por ejemplo `https://TU-USUARIO.github.io/NOMBRE-DEL-REPOSITORIO/`. Si luego conectas un dominio propio, añade ese dominio como propiedad.
-3. La propiedad de NEXORA TECH se verifica con la etiqueta en `index.html`. Para otros sitios, completa el método de verificación que Google indique.
-4. Envía el sitemap `https://TU-USUARIO.github.io/NOMBRE-DEL-REPOSITORIO/sitemap.xml` en Search Console y usa **Inspección de URL → Solicitar indexación** para la página principal.
-
-La indexación puede tardar y Google decide si muestra la página y para qué búsquedas; registrarla no garantiza aparecer inmediatamente ni en los primeros resultados. `localhost` y `127.0.0.1` no son direcciones públicas y no se pueden indexar.
+Si se conecta `nexora.online`, añade también ese dominio como propiedad de Search Console y envía `https://nexora.online/sitemap.xml`. La indexación puede tardar; Google decide cuándo mostrar el sitio y para qué búsquedas.
 
 ## Acceso de administración
 
-Abre la dirección pública de la tienda y añade `#admin`, por ejemplo `https://TU-USUARIO.github.io/NOMBRE-DEL-REPOSITORIO/#admin`. El acceso no aparece como botón en la tienda. Se abrirá el inicio de sesión protegido de Supabase y necesitarás la cuenta que creaste y agregaste a `admin_users`.
+Abre la dirección pública de la tienda y añade `#admin`, por ejemplo `https://elkingomez285.github.io/nexora-tech/#admin`. El acceso no aparece como botón en la tienda. Se abrirá el inicio de sesión protegido de Supabase y necesitarás la cuenta que creaste y agregaste a `admin_users`.
 
 No uses `admin` / `admin12345`: las credenciales incluidas en una página web podrían ser vistas por cualquiera. La contraseña del administrador se configura de forma privada en Supabase.
 

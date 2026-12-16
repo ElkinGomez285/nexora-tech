@@ -28,6 +28,20 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          GITHUB_PAGES_CUSTOM_DOMAIN: ${{ vars.GITHUB_PAGES_CUSTOM_DOMAIN }}
+      - name: Configure custom domain
+        if: ${{ vars.GITHUB_PAGES_CUSTOM_DOMAIN != '' }}
+        env:
+          GITHUB_PAGES_CUSTOM_DOMAIN: ${{ vars.GITHUB_PAGES_CUSTOM_DOMAIN }}
+        run: |
+          case "$GITHUB_PAGES_CUSTOM_DOMAIN" in
+            *[!A-Za-z0-9.-]*|'')
+              echo "GITHUB_PAGES_CUSTOM_DOMAIN must contain only a hostname."
+              exit 1
+              ;;
+          esac
+          printf '%s\n' "$GITHUB_PAGES_CUSTOM_DOMAIN" > dist/CNAME
+          sed -i "s|https://elkingomez285.github.io/nexora-tech/|https://${GITHUB_PAGES_CUSTOM_DOMAIN}/|g" dist/robots.txt dist/sitemap.xml
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
