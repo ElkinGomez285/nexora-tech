@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { discountRules as defaultDiscountRules, products as defaultProducts } from './data/products'
 import { getAssetUrl, supabase } from './lib/supabase'
 import AdminDashboard from './components/AdminDashboard'
@@ -19,13 +19,9 @@ function App() {
   })
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('Todos')
-  const [searchOpen, setSearchOpen] = useState(false)
   const [cartOpen, setCartOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [adminOpen, setAdminOpen] = useState(false)
-  const [selectedProduct, setSelectedProduct] = useState(null)
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0)
-  const [catalogScroll, setCatalogScroll] = useState({ canPrevious: false, canNext: false })
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [catalogError, setCatalogError] = useState('')
   const [orderError, setOrderError] = useState('')
@@ -39,8 +35,6 @@ function App() {
     emailReminderConsent: false,
   })
   const [quantities, setQuantities] = useState({})
-  const catalogRailRef = useRef(null)
-  const searchInputRef = useRef(null)
 
   useEffect(() => {
     localStorage.setItem('nexora-cart', JSON.stringify(cart))
@@ -126,42 +120,6 @@ function App() {
     const matchesSearch = `${product.name} ${product.description}`.toLowerCase().includes(search.toLowerCase())
     return matchesCategory && matchesSearch
   }), [category, products, search])
-  const selectedImages = selectedProduct
-    ? (Array.isArray(selectedProduct.images) && selectedProduct.images.length
-      ? selectedProduct.images
-      : [selectedProduct.image]).filter(Boolean)
-    : []
-
-  useEffect(() => {
-    const rail = catalogRailRef.current
-    if (!rail) {
-      setCatalogScroll({ canPrevious: false, canNext: false })
-      return undefined
-    }
-
-    const updateScrollState = () => {
-      const canPrevious = rail.scrollLeft > 1
-      const canNext = rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 1
-      setCatalogScroll((current) => (
-        current.canPrevious === canPrevious && current.canNext === canNext
-          ? current
-          : { canPrevious, canNext }
-      ))
-    }
-
-    rail.scrollTo({ left: 0, behavior: 'smooth' })
-    updateScrollState()
-    rail.addEventListener('scroll', updateScrollState, { passive: true })
-    window.addEventListener('resize', updateScrollState)
-    return () => {
-      rail.removeEventListener('scroll', updateScrollState)
-      window.removeEventListener('resize', updateScrollState)
-    }
-  }, [category, filteredProducts.length, products, search, selectedProduct])
-
-  useEffect(() => {
-    if (searchOpen) searchInputRef.current?.focus()
-  }, [searchOpen])
 
   const cartItems = products.filter((product) => cart[product.id]).map((product) => {
     const quantity = cart[product.id]
@@ -181,39 +139,9 @@ function App() {
     setQuantities((current) => ({ ...current, [id]: Math.max(1, quantity) }))
   }
 
-  const showProduct = (product) => {
-    setSelectedProduct(product)
-    setSelectedImageIndex(0)
-    setMenuOpen(false)
-    setSearchOpen(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  const returnToCatalog = () => {
-    setSelectedProduct(null)
-    setSelectedImageIndex(0)
-    setSearchOpen(false)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  const selectCategory = (nextCategory) => {
-    setCategory(nextCategory)
-    setSelectedProduct(null)
-    setMenuOpen(false)
-    setSearchOpen(false)
-    document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
-  const moveCatalog = (direction) => {
-    const rail = catalogRailRef.current
-    if (!rail) return
-    rail.scrollBy({ left: direction * Math.max(rail.clientWidth * 0.78, 280), behavior: 'smooth' })
-  }
-
   const addToCart = (product) => {
     const quantity = quantities[product.id] || 1
     setCart((current) => ({ ...current, [product.id]: (current[product.id] || 0) + quantity }))
-    setCartOpen(true)
   }
 
   const updateCart = (id, quantity) => {
@@ -365,150 +293,107 @@ function App() {
   return (
     <div className="app">
       <header className="header">
-        <a className="brand" href="#catalogo" onClick={selectedProduct ? (event) => { event.preventDefault(); returnToCatalog() } : undefined} aria-label="NEXORA TECH, volver al catálogo">
+        <a className="brand" href="#inicio" aria-label="NEXORA TECH inicio">
           <span className="brand-mark">N</span>
           <span><strong>NEXORA</strong><small>TECH</small></span>
         </a>
-        <button className="menu-button icon-button" onClick={() => setMenuOpen(!menuOpen)} aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menuOpen} aria-controls="main-navigation">
-          <span className="menu-glyph" aria-hidden="true">{menuOpen ? '×' : '☰'}</span>
-        </button>
-        <nav className={menuOpen ? 'nav open' : 'nav'} id="main-navigation" aria-label="Colecciones">
-          {categories.map((item) => (
-            <button className={category === item ? 'nav-category active' : 'nav-category'} key={item} onClick={() => selectCategory(item)}>{item}</button>
-          ))}
-          <a href="#promociones" onClick={() => { setSelectedProduct(null); setMenuOpen(false) }}>Promociones</a>
+        <button className="menu-button" onClick={() => setMenuOpen(!menuOpen)} aria-label="Abrir menú" aria-expanded={menuOpen} aria-controls="main-navigation">☰</button>
+        <nav className={menuOpen ? 'nav open' : 'nav'} id="main-navigation">
+          <a href="#catalogo" onClick={() => setMenuOpen(false)}>Catálogo</a>
+          <a href="#promociones" onClick={() => setMenuOpen(false)}>Promociones</a>
+          <a href="#beneficios" onClick={() => setMenuOpen(false)}>Beneficios</a>
+          <a href="#contacto" onClick={() => setMenuOpen(false)}>Pedidos especiales</a>
         </nav>
-        <div className="header-actions">
-          <button className="icon-button" onClick={() => setSearchOpen(!searchOpen)} aria-label={searchOpen ? 'Cerrar búsqueda' : 'Buscar productos'} aria-expanded={searchOpen}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.3 4.3" /></svg>
-          </button>
-          <a className="icon-button" href="#admin" aria-label="Acceso de administrador" title="Acceso de administrador">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.3" /><path d="M5.5 20a6.5 6.5 0 0 1 13 0" /></svg>
-          </a>
-          <button className="icon-button cart-button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${cartCount} productos`}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4.5h2l2.1 11.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 1.9-1.5l1.5-7.3H6.1" /><circle cx="10" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></svg>
-            <span className="cart-count">{cartCount}</span>
-          </button>
-        </div>
+        <button className="cart-button" onClick={() => setCartOpen(true)} aria-label={`Abrir carrito, ${cartCount} productos`}>
+          <span>Carrito</span><b>{cartCount}</b>
+        </button>
       </header>
 
-      {searchOpen && (
-        <div className="search-panel">
-          <label className="header-search">
-            <span className="visually-hidden">Buscar productos</span>
-            <input ref={searchInputRef} value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') setSearchOpen(false) }} placeholder="Buscar productos" />
-          </label>
-          {search && <button className="search-clear" onClick={() => setSearch('')}>Limpiar</button>}
-        </div>
-      )}
+      <main>
+        <section className="hero" id="inicio">
+          <div className="hero-orbit hero-orbit-one" />
+          <div className="hero-orbit hero-orbit-two" />
+          <div className="hero-copy">
+            <span className="eyebrow">TU TIENDA DE ACCESORIOS TECNOLÓGICOS</span>
+            <div className="hero-wordmark" aria-label="NEXORA TECH">
+              <span className="hero-symbol" aria-hidden="true">
+                <svg viewBox="0 0 96 96" role="presentation">
+                  <path d="M25 67V29l46 38V29" />
+                  <circle cx="25" cy="24" r="5" />
+                  <circle cx="71" cy="72" r="5" />
+                  <path d="M18 77h60M18 19h12M66 77h12" />
+                </svg>
+              </span>
+              <span className="hero-wordmark-text"><strong>NEXORA</strong><small>TECH</small></span>
+            </div>
+            <h1>Tecnología que te <em>acompaña.</em></h1>
+            <p>Audífonos, cargadores y accesorios para tu día a día. Atención cercana, promociones claras y pedidos fáciles por WhatsApp.</p>
+            <div className="hero-highlights">
+              <span>Descuentos desde 2 unidades</span>
+              <span>Entregas coordinadas viernes y sábado</span>
+            </div>
+            <div className="hero-actions">
+              <a className="primary" href="#catalogo">Ver productos</a>
+              <a className="secondary" href="#contacto">¿Buscas otro producto?</a>
+            </div>
+          </div>
+        </section>
 
-      <main className={selectedProduct ? 'store-main product-view-active' : 'store-main'}>
-        {selectedProduct ? (
-          <section className="product-detail-view" key={selectedProduct.id}>
-            <div className="detail-back-row">
-              <button onClick={returnToCatalog}><span aria-hidden="true">←</span> Volver a la colección</button>
-              <span>{selectedProduct.category}</span>
+        <section className="catalog" id="catalogo">
+          <div className="section-heading">
+            <div><span>CATÁLOGO</span><h2>Encuentra tu próximo accesorio</h2></div>
+            <div className="catalog-tools">
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar productos..." aria-label="Buscar productos" />
             </div>
-            <div className="detail-layout">
-              <div className="detail-gallery">
-                <div className="detail-image-stage">
-                  {selectedProduct.featured && <span className="detail-label">SELECCIÓN NEXORA</span>}
-                  <img key={selectedImages[selectedImageIndex]} src={getAssetUrl(selectedImages[selectedImageIndex])} alt={selectedProduct.name} />
-                </div>
-                {selectedImages.length > 1 && (
-                  <div className="detail-thumbnails" aria-label="Imágenes del producto">
-                    {selectedImages.map((image, index) => (
-                      <button className={selectedImageIndex === index ? 'active' : ''} key={image} onClick={() => setSelectedImageIndex(index)} aria-label={`Ver imagen ${index + 1}`}>
-                        <img src={getAssetUrl(image)} alt="" />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div className="detail-copy">
-                <span className="detail-kicker">NEXORA TECH <i>/</i> {selectedProduct.category}</span>
-                <h1>{selectedProduct.name}</h1>
-                <div className="detail-price"><strong>{money(selectedProduct.price)}</strong><span>USD</span></div>
-                <p className="detail-summary">{selectedProduct.summary || selectedProduct.description}</p>
-                {selectedProduct.description && <p className="detail-description">{selectedProduct.description}</p>}
-                {selectedProduct.gift && (
-                  <p className="detail-gift"><span aria-hidden="true">✳</span>{selectedProduct.gift.label}</p>
-                )}
-                <div className="detail-rule" />
-                <div className="detail-availability">
-                  <span>Disponibilidad y compatibilidad</span>
-                  <a href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hola, NEXORA TECH. Quiero confirmar disponibilidad y compatibilidad de ${selectedProduct.name}.`)}`} target="_blank" rel="noreferrer">Consultar por WhatsApp <span aria-hidden="true">↗</span></a>
-                </div>
-                <div className="detail-purchase">
-                  <div className="detail-quantity">
-                    <span>Cantidad</span>
-                    <div className="stepper">
-                      <button onClick={() => setQuantity(selectedProduct.id, (quantities[selectedProduct.id] || 1) - 1)} disabled={(quantities[selectedProduct.id] || 1) <= 1} aria-label="Disminuir cantidad">−</button>
-                      <span>{quantities[selectedProduct.id] || 1}</span>
-                      <button onClick={() => setQuantity(selectedProduct.id, (quantities[selectedProduct.id] || 1) + 1)} aria-label="Aumentar cantidad">+</button>
+          </div>
+          {catalogError && <p className="catalog-error" role="status">{catalogError}</p>}
+          <div className="category-row">
+            {categories.map((item) => (
+              <button className={category === item ? 'active' : ''} key={item} onClick={() => setCategory(item)}>{item}</button>
+            ))}
+          </div>
+          <div className="product-grid">
+            {filteredProducts.map((product) => {
+              const quantity = quantities[product.id] || 1
+              const discountRate = getDiscount(quantity)
+              const subtotalPreview = product.price * quantity
+              const finalPreview = subtotalPreview * (1 - discountRate / 100)
+              return (
+                <article className="product-card" key={product.id}>
+                  {product.featured && <span className="tag featured-tag">Destacado</span>}
+                  {product.gift && <span className="tag promo-tag">Promoción</span>}
+                  <div className="product-image"><img src={getAssetUrl(product.image)} alt={product.name} /></div>
+                  <div className="product-body">
+                    <span className="category">{product.category}</span>
+                    <h3>{product.name}</h3>
+                    <p>{product.summary || product.description}</p>
+                    <details className="product-details">
+                      <summary>Descripción detallada</summary>
+                      <p>{product.description}</p>
+                    </details>
+                    <div className={product.gift ? 'gift-note' : 'gift-note gift-placeholder'}>
+                      {product.gift ? `🎁 ${product.gift.label}` : '\u00a0'}
                     </div>
-                  </div>
-                  <button className="detail-add" onClick={() => addToCart(selectedProduct)}>
-                    Agregar al carrito <span aria-hidden="true">→</span>
-                  </button>
-                  {getDiscount(quantities[selectedProduct.id] || 1) > 0 && (
-                    <p className="detail-saving">Descuento por cantidad: {getDiscount(quantities[selectedProduct.id] || 1)}%</p>
-                  )}
-                  <p className="detail-delivery">Entrega coordinada para viernes o sábado, sujeta a confirmación.</p>
-                </div>
-              </div>
-            </div>
-          </section>
-        ) : (
-          <>
-            <section className="catalog" id="catalogo" aria-labelledby="catalog-title">
-              <div className="catalog-heading">
-                <div className="catalog-intro">
-                  <span className="eyebrow">NEXORA TECH <i>/</i> COLECCIÓN</span>
-                  <h1 id="catalog-title">{category === 'Todos' ? 'Tecnología, elegida para tu día.' : category}</h1>
-                  <p>Explora accesorios seleccionados con cuidado, diseñados para acompañarte donde vayas.</p>
-                </div>
-                <div className="catalog-navigation">
-                  <span>{String(filteredProducts.length).padStart(2, '0')} productos</span>
-                  <div className="rail-controls">
-                    <button onClick={() => moveCatalog(-1)} aria-label="Ver productos anteriores" disabled={!catalogScroll.canPrevious}><span aria-hidden="true">←</span></button>
-                    <button onClick={() => moveCatalog(1)} aria-label="Ver productos siguientes" disabled={!catalogScroll.canNext}><span aria-hidden="true">→</span></button>
-                  </div>
-                </div>
-              </div>
-              {catalogError && <p className="catalog-error" role="status">{catalogError}</p>}
-              <div className="category-row" role="tablist" aria-label="Filtrar por colección">
-                {categories.map((item) => (
-                  <button className={category === item ? 'active' : ''} key={item} onClick={() => selectCategory(item)} role="tab" aria-selected={category === item}>{item}</button>
-                ))}
-              </div>
-              {filteredProducts.length ? (
-                <div className="product-rail" ref={catalogRailRef} key={`${category}-${search}`}>
-                  {filteredProducts.map((product, index) => (
-                    <article className="product-card" key={product.id} style={{ animationDelay: `${Math.min(index, 8) * 55}ms` }}>
-                      <button className="product-image-button" onClick={() => showProduct(product)} aria-label={`Ver detalles de ${product.name}`}>
-                        <div className="product-image-stage">
-                          {product.featured && <span className="product-label">SELECCIÓN NEXORA</span>}
-                          <img src={getAssetUrl(product.image)} alt={product.name} loading={index > 2 ? 'lazy' : 'eager'} />
-                          <span className="product-image-action" aria-hidden="true">↗</span>
-                        </div>
-                      </button>
-                      <div className="product-card-copy">
-                        <span className="product-category">{product.category}</span>
-                        <button className="product-name" onClick={() => showProduct(product)}>{product.name}</button>
-                        <div className="product-card-bottom">
-                          <strong>{money(product.price)} <small>USD</small></strong>
-                          <button className="discover-link" onClick={() => showProduct(product)}>Descubrir <span aria-hidden="true">→</span></button>
-                        </div>
-                        {product.gift && <p className="product-promotion">{product.gift.label}</p>}
+                    <div className="price-line"><strong>{money(product.price)}</strong><small>USD</small></div>
+                    <div className={discountRate > 0 ? 'saving' : 'saving saving-placeholder'}>
+                      {discountRate > 0 ? `Ahorro: ${money(subtotalPreview - finalPreview)} · Total: ${money(finalPreview)}` : '\u00a0'}
+                    </div>
+                    <div className="quantity-row">
+                      <label>Cantidad</label>
+                      <div className="stepper">
+                        <button onClick={() => setQuantity(product.id, quantity - 1)} disabled={quantity <= 1}>−</button>
+                        <span>{quantity}</span>
+                        <button onClick={() => setQuantity(product.id, quantity + 1)}>+</button>
                       </div>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <p className="empty-collection">No encontramos productos con esa búsqueda. Prueba otro término.</p>
-              )}
-            </section>
+                    </div>
+                    <button className="add-button" onClick={() => addToCart(product)}>Agregar al carrito</button>
+                    <a className="whatsapp-link" href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hola, NEXORA TECH. Quiero consultar por ${product.name}.`)}`} target="_blank" rel="noreferrer">Consultar por WhatsApp</a>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        </section>
 
         <section className="promotions" id="promociones">
           <div className="promotion-card">
@@ -545,8 +430,6 @@ function App() {
           </div>
           <a className="primary" href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hola, NEXORA TECH. Quiero consultar si pueden conseguir este producto:')}`} target="_blank" rel="noreferrer">Consultar otros productos</a>
         </section>
-          </>
-        )}
       </main>
 
       <footer>
