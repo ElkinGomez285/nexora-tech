@@ -172,7 +172,7 @@ export default function AdminDashboard({ onClose, onCatalogUpdate, onDiscountUpd
     setError('')
     setNotice('')
     try {
-      const redirectTo = `${window.location.origin}${window.location.pathname}#admin`
+      const redirectTo = `${window.location.origin}${window.location.pathname}`
       const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo })
       if (recoveryError) throw recoveryError
       setNotice('Si el correo está registrado, recibirás un enlace para crear una contraseña nueva. Revisa también el correo no deseado.')
@@ -201,12 +201,19 @@ export default function AdminDashboard({ onClose, onCatalogUpdate, onDiscountUpd
     setNotice('')
     try {
       const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
-      if (updateError) throw updateError
+      if (updateError) {
+        const message = /auth session missing/i.test(updateError.message)
+          ? 'El enlace de recuperación no es válido o ya venció. Solicita uno nuevo desde el inicio de sesión.'
+          : updateError.message
+        throw new Error(message)
+      }
+      const { error: signOutError } = await supabase.auth.signOut()
+      if (signOutError) throw signOutError
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#admin`)
       setRecoveryMode(false)
       setNewPassword('')
       setConfirmPassword('')
-      setNotice('Contraseña actualizada. Ya puedes usarla para futuros inicios de sesión.')
+      setNotice('Contraseña guardada. Inicia sesión con tu nueva contraseña.')
     } catch (updateError) {
       setError(updateError.message || 'No se pudo actualizar la contraseña. Solicita un enlace nuevo.')
     } finally {
