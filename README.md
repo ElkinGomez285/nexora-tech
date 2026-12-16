@@ -134,7 +134,8 @@ Cuando GitHub Pages ya muestre el sitio públicamente:
 
 1. Abre [Google Search Console](https://search.google.com/search-console/) e inicia sesión con tu cuenta de Google.
 2. Añade una propiedad **Prefijo de URL** con la dirección pública exacta de Pages, por ejemplo `https://TU-USUARIO.github.io/NOMBRE-DEL-REPOSITORIO/`. Si luego conectas un dominio propio, añade ese dominio como propiedad.
-3. Completa la verificación que Google indique y usa **Inspección de URL → Solicitar indexación** para la página principal.
+3. La propiedad de NEXORA TECH se verifica con la etiqueta en `index.html`. Para otros sitios, completa el método de verificación que Google indique.
+4. Envía el sitemap `https://TU-USUARIO.github.io/NOMBRE-DEL-REPOSITORIO/sitemap.xml` en Search Console y usa **Inspección de URL → Solicitar indexación** para la página principal.
 
 La indexación puede tardar y Google decide si muestra la página y para qué búsquedas; registrarla no garantiza aparecer inmediatamente ni en los primeros resultados. `localhost` y `127.0.0.1` no son direcciones públicas y no se pueden indexar.
 

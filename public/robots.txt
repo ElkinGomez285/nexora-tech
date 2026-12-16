@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://elkingomez285.github.io/nexora-tech/sitemap.xml
