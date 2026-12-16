@@ -41,7 +41,11 @@ function App() {
   }, [cart])
 
   useEffect(() => {
-    const syncAdminRoute = () => setAdminOpen(window.location.hash === '#admin')
+    const syncAdminRoute = () => {
+      const hashParams = new URLSearchParams(window.location.hash.slice(1))
+      const isRecovery = hashParams.get('type') === 'recovery'
+      setAdminOpen(window.location.hash === '#admin' || isRecovery)
+    }
     syncAdminRoute()
     window.addEventListener('hashchange', syncAdminRoute)
     return () => window.removeEventListener('hashchange', syncAdminRoute)
@@ -280,7 +284,8 @@ function App() {
 
   const closeAdmin = () => {
     setAdminOpen(false)
-    if (window.location.hash === '#admin') {
+    const isRecovery = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery'
+    if (window.location.hash === '#admin' || isRecovery) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#inicio`)
     }
   }

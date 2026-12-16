@@ -23,6 +23,10 @@ const statusNames = {
   cancelled: 'Cancelado',
 }
 
+function isPasswordRecovery() {
+  return new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery'
+}
+
 function slugify(value) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -31,8 +35,12 @@ function slugify(value) {
 export default function AdminDashboard({ onClose, onCatalogUpdate, onDiscountUpdate }) {
   const [session, setSession] = useState(null)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [recoveryMode, setRecoveryMode] = useState(isPasswordRecovery)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [products, setProducts] = useState([])
   const [orders, setOrders] = useState([])
   const [visitStats, setVisitStats] = useState({ today: 0, month: 0, total: 0 })
@@ -60,7 +68,13 @@ export default function AdminDashboard({ onClose, onCatalogUpdate, onDiscountUpd
   }, [])
 
   useEffect(() => {
-    if (!supabase || !session) return
+    const syncRecoveryMode = () => setRecoveryMode(isPasswordRecovery())
+    window.addEventListener('hashchange', syncRecoveryMode)
+    return () => window.removeEventListener('hashchange', syncRecoveryMode)
+  }, [])
+
+  useEffect(() => {
+    if (!supabase || !session || recoveryMode) return
     let active = true
 
     const load = async () => {
@@ -121,16 +135,80 @@ export default function AdminDashboard({ onClose, onCatalogUpdate, onDiscountUpd
       })
 
     return () => { active = false }
-  }, [session, onCatalogUpdate, onDiscountUpdate])
+  }, [session, recoveryMode, onCatalogUpdate, onDiscountUpdate])
 
   const signIn = async (event) => {
     event.preventDefault()
     if (!supabase) return
     setLoading(true)
     setError('')
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password })
-    if (signInError) setError(signInError.message)
-    setLoading(false)
+    setNotice('')
+    try {
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      })
+      if (signInError) {
+        setError(signInError.code === 'invalid_credentials'
+          ? 'El correo o la contraseña no coinciden. Revisa los datos e inténtalo otra vez.'
+          : signInError.message)
+      }
+    } catch (signInError) {
+      setError(signInError.message || 'No se pudo iniciar sesión. Inténtalo de nuevo.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const sendPasswordRecovery = async () => {
+    if (!supabase) return
+    if (!email.trim()) {
+      setError('Escribe tu correo para enviarte el enlace de recuperación.')
+      document.getElementById('admin-email')?.focus()
+      return
+    }
+    setLoading(true)
+    setError('')
+    setNotice('')
+    try {
+      const redirectTo = `${window.location.origin}${window.location.pathname}#admin`
+      const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo })
+      if (recoveryError) throw recoveryError
+      setNotice('Si el correo está registrado, recibirás un enlace para crear una contraseña nueva. Revisa también el correo no deseado.')
+    } catch (recoveryError) {
+      setError(recoveryError.message || 'No se pudo enviar el enlace. Inténtalo de nuevo.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const updatePassword = async (event) => {
+    event.preventDefault()
+    if (!supabase) return
+    if (newPassword.length < 10) {
+      setError('Usa una contraseña de al menos 10 caracteres.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Las contraseñas no coinciden.')
+      return
+    }
+    setLoading(true)
+    setError('')
+    setNotice('')
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password: newPassword })
+      if (updateError) throw updateError
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#admin`)
+      setRecoveryMode(false)
+      setNewPassword('')
+      setConfirmPassword('')
+      setNotice('Contraseña actualizada. Ya puedes usarla para futuros inicios de sesión.')
+    } catch (updateError) {
+      setError(updateError.message || 'No se pudo actualizar la contraseña. Solicita un enlace nuevo.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   const saveProduct = async (event) => {
@@ -255,26 +333,76 @@ export default function AdminDashboard({ onClose, onCatalogUpdate, onDiscountUpd
     )
   }
 
+  const authScreen = !session || recoveryMode
+
   return (
-    <div className="admin-screen" role="dialog" aria-modal="true" aria-labelledby="admin-title">
-      <div className="admin-panel">
-        <header className="admin-topbar">
-          <div><span>NEXORA TECH</span><h1 id="admin-title">Administración</h1></div>
+    <div className={`admin-screen${authScreen ? ' admin-screen-auth' : ''}`} role="dialog" aria-modal="true" aria-labelledby="admin-title">
+      <div className={`admin-panel${authScreen ? ' admin-panel-login' : ''}`}>
+        <header className={`admin-topbar${authScreen ? ' admin-topbar-auth' : ''}`}>
+          <div className="admin-brand-lockup">
+            <span className="admin-brand-mark" aria-hidden="true">N</span>
+            <div><span>NEXORA TECH</span><h1 id="admin-title">Administración</h1></div>
+          </div>
           {session && <button className="admin-signout" onClick={() => supabase.auth.signOut()}>Cerrar sesión</button>}
           <button className="admin-close" onClick={onClose}>Volver a la tienda</button>
         </header>
 
-        {!session && (
-          <form className="admin-login" onSubmit={signIn}>
-            <h2>Acceso administrador</h2>
-            <p>Usa la cuenta creada en Supabase. No se usa una contraseña compartida ni guardada en el código.</p>
-            <label>Correo<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
-            <label>Contraseña<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-            <button disabled={loading}>{loading ? 'Ingresando…' : 'Ingresar'}</button>
-          </form>
+        {authScreen && (
+          <div className="admin-auth-layout">
+            <aside className="admin-auth-welcome">
+              <span className="admin-auth-kicker">TU ESPACIO DE TRABAJO</span>
+              <h2>Todo NEXORA.<br /><em>En un solo lugar.</em></h2>
+              <p>Administra tu tienda con claridad: revisa solicitudes, actualiza productos y conoce cómo crece tu catálogo.</p>
+              <ul className="admin-auth-highlights">
+                <li><span aria-hidden="true">✓</span> Pedidos y coordinación de entregas</li>
+                <li><span aria-hidden="true">✓</span> Productos, precios y promociones</li>
+                <li><span aria-hidden="true">✓</span> Estadísticas de visitas a la tienda</li>
+              </ul>
+              <div className="admin-auth-note">
+                <span aria-hidden="true">✦</span>
+                <p>Un panel sencillo para mantener tu negocio en movimiento.</p>
+              </div>
+              <div className="admin-auth-orbit admin-auth-orbit-one" />
+              <div className="admin-auth-orbit admin-auth-orbit-two" />
+            </aside>
+
+            {recoveryMode ? (
+              <form className="admin-login" onSubmit={updatePassword}>
+                <div className="admin-login-symbol" aria-hidden="true">↻</div>
+                <span className="admin-login-eyebrow">RECUPERACIÓN SEGURA</span>
+                <h2>Crea una contraseña nueva</h2>
+                <p>Elige una contraseña segura de al menos 10 caracteres para proteger el panel.</p>
+                <label htmlFor="admin-new-password">Nueva contraseña</label>
+                <div className="admin-password-field">
+                  <input id="admin-new-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={10} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? 'Ocultar' : 'Mostrar'}</button>
+                </div>
+                <label htmlFor="admin-confirm-password">Confirma la contraseña</label>
+                <input id="admin-confirm-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={10} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+                <button className="admin-login-submit" disabled={loading}>{loading ? 'Guardando…' : 'Guardar contraseña'} <span aria-hidden="true">→</span></button>
+              </form>
+            ) : !session && (
+              <form className="admin-login" onSubmit={signIn}>
+                <div className="admin-login-symbol" aria-hidden="true">N</div>
+                <span className="admin-login-eyebrow">ACCESO ADMINISTRADOR</span>
+                <h2>Qué bueno tenerte de vuelta</h2>
+                <p>Ingresa con el correo y la contraseña de tu cuenta administradora.</p>
+                <label htmlFor="admin-email">Correo electrónico</label>
+                <input id="admin-email" type="email" autoComplete="username" inputMode="email" placeholder="tu-correo@ejemplo.com" required value={email} onChange={(event) => setEmail(event.target.value)} />
+                <label htmlFor="admin-password">Contraseña</label>
+                <div className="admin-password-field">
+                  <input id="admin-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Tu contraseña" required value={password} onChange={(event) => setPassword(event.target.value)} />
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{showPassword ? 'Ocultar' : 'Mostrar'}</button>
+                </div>
+                <button className="admin-forgot-password" type="button" onClick={sendPasswordRecovery} disabled={loading}>¿Olvidaste tu contraseña?</button>
+                <button className="admin-login-submit" disabled={loading}>{loading ? 'Ingresando…' : 'Ingresar al panel'} <span aria-hidden="true">→</span></button>
+                <div className="admin-login-security"><span aria-hidden="true">▣</span> Acceso privado protegido por Supabase</div>
+              </form>
+            )}
+          </div>
         )}
 
-        {session && isAdmin && (
+        {session && isAdmin && !recoveryMode && (
           <>
             <nav className="admin-tabs">
               <button className={section === 'orders' ? 'active' : ''} onClick={() => setSection('orders')}>Pedidos ({orders.length})</button>
